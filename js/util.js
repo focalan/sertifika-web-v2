@@ -1,0 +1,93 @@
+// Ortak yardımcılar
+export const CAP_RATIO = 0.7; // Yazının dikey ortalanması için büyük harf yüksekliği oranı
+
+// Türkçe karakterleri sadeleştirip küçük harfe çevirir (sütun/seviye eşleştirme için)
+export function foldTr(value) {
+  return String(value ?? "")
+    .trim()
+    .toLocaleLowerCase("tr-TR")
+    .replace(/\u0307/g, "")
+    .replace(/ç/g, "c").replace(/ğ/g, "g").replace(/ı/g, "i")
+    .replace(/ö/g, "o").replace(/ş/g, "s").replace(/ü/g, "u");
+}
+
+// '10', '10.', '10.0', '10. sınıf', '10. Seviye' -> aynı anahtar
+export function normalizeLevelKey(value) {
+  const s = foldTr(value);
+  const m = s.match(/\d+/);
+  if (m) return "num:" + parseInt(m[0], 10);
+  return "txt:" + s.replace(/[^a-z0-9]/g, "");
+}
+
+export function cleanFilename(value) {
+  return String(value ?? "")
+    .trim()
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_")
+    .replace(/\s+/g, " ")
+    .replace(/[. ]+$/, "");
+}
+
+export function levelFilename(level) {
+  let v = String(level ?? "").trim().replace(/\s+/g, "").replace(/\.+$/, "");
+  if (!foldTr(v).endsWith("sinif")) v += ".sınıf";
+  return v;
+}
+
+export function hexToRgb01(hex) {
+  const h = /^#[0-9a-f]{6}$/i.test(hex) ? hex : "#000000";
+  return [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+}
+
+export function escapeHtml(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+export function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") node.className = v;
+    else if (k === "style" && typeof v === "object") Object.assign(node.style, v);
+    else if (k.startsWith("on") && typeof v === "function") node.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) node.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of children.flat()) {
+    if (c == null || c === false) continue;
+    node.append(c.nodeType ? c : document.createTextNode(String(c)));
+  }
+  return node;
+}
+
+export function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = el("a", { href: url, download: filename });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+export const nextFrame = () => new Promise((r) => setTimeout(r, 0));
+
+export function bytesToBase64(bytes) {
+  let bin = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  return btoa(bin);
+}
+export function base64ToBytes(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+export async function hashBytes(bytes) {
+  try {
+    const d = await crypto.subtle.digest("SHA-256", bytes);
+    return Array.from(new Uint8Array(d)).slice(0, 10).map((b) => b.toString(16).padStart(2, "0")).join("");
+  } catch {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < bytes.length; i++) { h ^= bytes[i]; h = Math.imul(h, 16777619) >>> 0; }
+    return "f" + h.toString(16) + bytes.length.toString(16);
+  }
+}
