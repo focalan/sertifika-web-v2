@@ -11,12 +11,15 @@ export function foldTr(value) {
     .replace(/ö/g, "o").replace(/ş/g, "s").replace(/ü/g, "u");
 }
 
-// '10', '10.', '10.0', '10. sınıf', '10. Seviye' -> aynı anahtar
+// '10', '10.', '10.0', '10. sınıf', '10. Seviye' -> aynı anahtar (num:10)
+// '4 Yaş' gibi başka bir birim içerenler ayrı kalır (num:4:yas); '4. sınıf' ile karışmaz.
+const PLAIN_LEVEL_WORDS = ["", "sinif", "sinifi", "seviye", "seviyesi", "kademe", "level"];
 export function normalizeLevelKey(value) {
   const s = foldTr(value);
   const m = s.match(/\d+/);
-  if (m) return "num:" + parseInt(m[0], 10);
-  return "txt:" + s.replace(/[^a-z0-9]/g, "");
+  if (!m) return "txt:" + s.replace(/[^a-z0-9]/g, "");
+  const rest = s.replace(/\d+/g, " ").replace(/[^a-z]/g, "");
+  return "num:" + parseInt(m[0], 10) + (PLAIN_LEVEL_WORDS.includes(rest) ? "" : ":" + rest);
 }
 
 export function cleanFilename(value) {
